@@ -26,5 +26,17 @@ continue from the first unchecked box.
   the config models and the YAML file (with a comment). The drift guard enforces this.
 - Conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `ci:`).
 
+## Map
+- `src/careergraph/graphs/job_search/graph.py`: main graph (table of contents); `graphs/tracker/`: second graph.
+- `service/api.py`: the only API (CLI + UI); `service/wiring.py`: the only demo/live switch.
+- `config.py`: every setting and YAML model; `doctor.py`; `cli.py`.
+- Tests: `make test` (189 tests, about 6 s on the dev machine); `tests/test_demo_smoke.py` is the Definition-of-Done flow.
+
+## Resuming work
+1. Read `PLAN.md`; everything checked is done and committed.
+2. `make setup check eval docs-graphs` must be green before changing anything.
+3. After changing a graph: `make docs-graphs` and update the node cards in its README.
+4. Verification status (what ran, what did not) lives in the root README and `docs/architecture.md`.
+
 ## Verified third-party facts (re-verify when upgrading)
 See `docs/architecture.md#verified-apis` for what was checked, against which version, and how.

@@ -61,8 +61,14 @@ Set `APP_MODE=live` and `ANTHROPIC_API_KEY` in `.env`, fill `config/profile.yaml
 in `profiles/me/`, add real board slugs to `config/search.yaml`, then `make doctor`.
 Details: [docs/live-mode.md](docs/live-mode.md).
 
-## Architecture
+## What it is
+A portfolio-grade, single-user tool and a hands-on tour of LangGraph: explicit `StateGraph`s,
+Send map-reduce, reducers, subgraphs, an explicit ReAct loop with `ToolNode`, durable
+`interrupt()` pauses resumed hours later, a SQLite/Postgres checkpointer and Store, time
+travel, budgets and evals. Everything runs offline in demo mode with a deterministic fake
+LLM and a fictional user ("Sam Demo") and fictional companies.
 
+## Architecture
 <!-- graph:job_search:start -->
 ```mermaid
 ---
@@ -111,3 +117,111 @@ graph TD;
 ```
 <!-- graph:job_search:end -->
 
+Two graphs share one checkpointer and Store:
+- **`job_search`** (above): profile -> jobs -> match -> PAUSE -> research -> draft/verify ->
+  PAUSE -> LaTeX -> tracker. Node cards: [src/careergraph/graphs/job_search/README.md](src/careergraph/graphs/job_search/README.md).
+- **`tracker`**: validated status changes; "interview" triggers prep (reusing the research
+  subgraph) and a mock interview that pauses for every answer. See
+  [src/careergraph/graphs/tracker/README.md](src/careergraph/graphs/tracker/README.md).
+
+CLI and Streamlit both call one in-process service layer (no API server, ADR 0002). Demo and
+live share all graph code; only adapters are swapped in `service/wiring.py`. More:
+[docs/architecture.md](docs/architecture.md).
+
+## Modes
+| | `APP_MODE=demo` (default) | `APP_MODE=live` |
+|---|---|---|
+| Models | deterministic fake LLM | `CHEAP_MODEL` / `STRONG_MODEL` via LangChain `init_chat_model` |
+| Jobs | fixture payloads in real Greenhouse/Lever/Ashby/RSS shapes | your boards in `config/search.yaml` |
+| Profile | fictional Sam Demo (`data/demo/`) | `config/profile.yaml` + `profiles/me/` + your GitHub |
+| Network | none (fixture HTTP transport) | SSRF-safe fetcher, allowlist |
+| Data | `data/*-demo.db` | `data/*-live.db` or Postgres |
+
+## LangGraph concepts and where they appear
+| Concept | Where |
+|---|---|
+| Explicit `StateGraph`, typed state | `graphs/job_search/graph.py`, `state.py`; `graphs/tracker/graph.py` |
+| Reducers for parallel branches | `analyses`, `research`, `drafts`, `rendered` (`merge_by_key`); tracker `transcript` |
+| `Send` map-reduce | `extract_jobs` per posting; `research_company` and `document_factory` per approved job |
+| Conditional edges and loops | skip unchanged profile; draft <-> verify revision loop; review loop; mock-interview loop |
+| `interrupt()` + `Command(resume=...)` | `human_shortlist`, `human_review`, `ask_question` (top level only, ADR 0008) |
+| Subgraphs (incl. reuse across graphs) | `document_factory`, `research_company` (also used by `interview_prep`), `interview_prep` |
+| `ToolNode` + `ToolRuntime` | research tools `web_search`, `fetch_page` |
+| Runtime context (dependency injection) | `context_schema=Services`, every node |
+| Checkpointer (SQLite / Postgres) | durable threads, crash and budget resume |
+| Store (long-term memory) | learned preferences from reason tags (`memory/`) |
+| Time travel | `make history`, `make fork` (`get_state_history`, `update_state`) |
+| Streaming | `stream_mode="updates"` in CLI progress and `st.status` |
+
+## Costs (summary)
+Deterministic first: scoring, filtering, dedupe, skills, retrieval, rendering and both pauses
+use no LLM; postings and documents are re-analysed only when their content hash changes. Cheap
+tier for extraction/verification/research, strong tier only for drafting. Token caps per run
+and per day always apply; USD caps apply once you fill `config/pricing.yaml` (shipped empty).
+A breach halts the run, checkpointed and resumable. **Real cost per run: not yet measured**;
+see [docs/costs.md](docs/costs.md) for how to measure it and for cheap deployment options.
+
+## Security (summary)
+Postings, pages and READMEs are untrusted: analysis nodes have no tools and return
+schema-checked JSON only; text is delimited; an injection heuristic flags postings in the UI;
+the SSRF-safe fetcher enforces https, an allowlist, public IPs only and re-validated redirects;
+the model never writes LaTeX; secrets come only from env; personal files are gitignored and
+guarded in CI; the UI binds to 127.0.0.1 and needs a password in production. Threat model:
+[docs/security.md](docs/security.md).
+
+## Evals
+`make eval` runs four suites (match, extraction, verifier, injection) and writes Markdown +
+JSON reports; CI gates on fake mode. **Fake-mode evals verify pipeline logic, not model
+quality.** Measured in fake mode on 2026-11-22 (plumbing checks): match precision 0.750,
+recall 0.545, AUC 0.864; extraction F1 1.000; verifier accuracy 1.000; injection
+precision/recall 1.000. Live-mode quality: **not yet measured** (`careergraph eval run --mode
+live`). Turn your own decisions into a dataset with `make export-labels`. Details:
+[src/careergraph/evals/README.md](src/careergraph/evals/README.md).
+
+## Deployment
+Docker (one non-root image; verified build and demo run), docker compose (+ Postgres, + cron
+profiles), Helm chart (UI Deployment, CronJob, PVC, optional Postgres/Ingress; `helm lint`
+passes), ArgoCD Application, and a single-VM k3s guide. See [deploy/README.md](deploy/README.md).
+
+## What was verified, and what was not
+| Verified in development | Not verified |
+|---|---|
+| lint, pyright, full test suite incl. headless demo smoke test, Streamlit AppTest | any live LLM call (implemented, unit-tested with mocks) |
+| `make demo` and every Makefile workflow target | real job boards, GitHub, search APIs (fixtures only) |
+| Postgres checkpointer/Store/app DB against a local postgres:17-alpine container | PDF compilation (no LaTeX engine installed; `.tex` written) |
+| Docker runtime image build, `doctor`, demo and UI health inside it | Docker `latex` target; kubeconform schema validation; any cluster deploy |
+| `helm lint` (3 value variants) | GitHub Actions workflows (never pushed, never run) |
+
+## Limitations
+- Demo results come from a keyword fake; they prove the plumbing, not quality.
+- Matching quality depends on extracted skills and your weights; the demo gold set is small.
+- Entailment checks are model judgements; read the drafts before sending anything.
+- Single user, single writer with SQLite; Streamlit is not a multi-user app.
+- No OCR for scanned PDFs; no LinkedIn/Indeed (no public API; their terms forbid scraping).
+- The runtime image is large (1.17 GB measured) because of ML/UI dependencies.
+
+## Roadmap
+- Live-mode eval baselines and prompt tuning; per-task model overrides.
+- Alembic migrations; optional `fastembed` extra to slim the image.
+- More ATS adapters (Workable, SmartRecruiters) behind the same interface.
+- Optional FastAPI wrapper around the service layer (ADR 0002).
+
+## Record a demo (checklist)
+No screenshots are embedded on purpose. To record your own:
+1. `make setup && make init && make demo` and show the printed "caught:" revision log.
+2. `make ui`, start a run on **Run**, watch `st.status` stream nodes.
+3. **Shortlist**: open the injected posting's warning, approve two jobs, reject one with a tag.
+4. **Documents**: show per-claim labels with evidence quotes, edit a claim to something false,
+   submit, show it re-verified and flagged, approve with override.
+5. **Tracker**: set "interview", answer one mock question.
+6. **Run** page: fork from a checkpoint (time travel). **Insights**: skills trend, token usage.
+
+## Repository map
+`config/` (your YAML), `profiles/` (your documents, gitignored `me/`), `templates/` (LaTeX),
+`data/demo/` (fictional world + eval gold), `src/careergraph/` (`graphs/`, `service/`,
+`domain/`, `llm/`, `skills/`, `retrieval/`, `memory/`, `security/`, `sources/`, `latex/`,
+`documents/`, `matching/`, `persistence/`, `evals/`), `ui/`, `tests/`, `deploy/`, `docs/`
+(architecture, security, costs, live mode, ADRs), `.github/`. Every directory has a README.
+
+## License
+MIT. See [LICENSE](LICENSE).

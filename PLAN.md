@@ -55,6 +55,11 @@ Never push. No live LLM calls. Never fabricate numbers (see CLAUDE.md).
 - [x] tracker graph, interview_prep, mock_interview
 
 ## P10 Polish
-- [ ] README audit, node cards, `make docs-graphs` + freshness check, full verification
+- [x] README audit, node cards, `make docs-graphs` + freshness check, full verification
 - [x] `NOT_YET_WIRED` in tests/test_drift_guard.py is empty (emptied in P5)
-- [ ] tests/test_docs.py PENDING set is empty
+- [x] tests/test_docs.py PENDING set is empty
+
+## Not verified (needs the owner)
+- Live LLM calls, real job boards/GitHub/search APIs (`docs/live-mode.md`).
+- PDF compilation (no LaTeX engine here), Docker `latex` target.
+- kubeconform, cluster deploys (Helm/ArgoCD/k3s), GitHub Actions runs (never pushed).
