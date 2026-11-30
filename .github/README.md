@@ -1,14 +1,14 @@
 # .github/
 
 ## Purpose
-CI/CD definitions. This repository was built locally and never pushed, so **none of these
-workflows has run yet**; they were written against action versions verified on 2026-11-22.
+CI/CD definitions, written against action versions verified on 2026-11-22. `ci.yml` and
+`security.yml` have run on GitHub; `release.yml` and `live-eval.yml` have not.
 
 ## How it works
 | Workflow | Trigger | Does |
 |---|---|---|
 | `ci.yml` | push to main, PRs | PII/secret guard, ruff, pyright, pytest (incl. demo smoke + AppTest), fake-mode eval gate, diagram freshness, eval reports artifact; docker build (no push) + `doctor` inside the image; helm lint + kubeconform |
-| `security.yml` | weekly + manual | pip-audit on the locked deps, Trivy fs + image scan, gitleaks |
+| `security.yml` | weekly + manual | pip-audit on the locked deps, Trivy fs scan (deps, misconfig, secrets) + image scan (CVEs only), gitleaks |
 | `release.yml` | tag `v*` | build and push the image to GHCR |
 | `live-eval.yml` | manual only | evals with real models (secret `ANTHROPIC_API_KEY`), capped by `MAX_TOKENS_PER_RUN/DAY`, reports uploaded |
 | `dependabot.yml` | weekly | uv, GitHub Actions, Docker base image |
@@ -23,7 +23,9 @@ None directly; CI runs the graph through the tests and the eval gate with the fa
 Repo secret `ANTHROPIC_API_KEY` (live-eval only). `GITHUB_TOKEN` is provided by Actions.
 
 ## How to run and test
-Locally: `make check eval docs-graphs k8s-lint`. Workflow syntax was not executed (no push).
+Locally: `make check eval docs-graphs k8s-lint`. Trivy runs through Docker, e.g.
+`docker run --rm -v "$PWD":/src:ro aquasec/trivy:0.70.0 fs --scanners vuln,misconfig,secret
+--severity CRITICAL,HIGH --ignore-unfixed --skip-dirs /src/.venv /src`.
 
 ## Design decisions and trade-offs
 - `astral-sh/setup-uv` is pinned to `v10.4.0` (there is no floating `v10` tag).

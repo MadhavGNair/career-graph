@@ -8,7 +8,7 @@ optional in-cluster Postgres StatefulSet.
 ## How it works
 | Template | Renders |
 |---|---|
-| `deployment.yaml` | UI, health probes on `/_stcore/health`, non-root uid 10001, all capabilities dropped |
+| `deployment.yaml` | UI, health probes on `/_stcore/health`, non-root uid 10001, all capabilities dropped, read-only root filesystem (writable `/data` volume and an `emptyDir` at `/tmp`) |
 | `cronjob.yaml` | `careergraph run` on `cron.schedule`, `concurrencyPolicy: Forbid`, `backoffLimit: 0` |
 | `pvc.yaml` | `/data` (SQLite DBs, caches, outputs) |
 | `configmap.yaml` | `config/*.yaml` from `--set-file config.<name>=...` (else image defaults) |

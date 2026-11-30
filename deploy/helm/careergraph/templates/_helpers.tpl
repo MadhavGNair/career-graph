@@ -40,6 +40,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "cg.mounts" -}}
 - name: data
   mountPath: /data
+- name: tmp
+  mountPath: /tmp
 {{- if .Values.config }}
 - name: config
   mountPath: /app/config
@@ -59,6 +61,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   {{- else }}
   emptyDir: {}
   {{- end }}
+- name: tmp
+  emptyDir:
+    sizeLimit: 256Mi
 {{- if .Values.config }}
 - name: config
   configMap:
@@ -72,6 +77,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- define "cg.containerSecurity" -}}
 allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
 capabilities:
   drop: ["ALL"]
 {{- end -}}

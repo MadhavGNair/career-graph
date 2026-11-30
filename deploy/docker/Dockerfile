@@ -24,6 +24,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     PATH=/app/.venv/bin:$PATH \
     APP_MODE=demo UI_HOST=0.0.0.0 UI_PORT=8501 \
     DATA_DIR=/data CACHE_DIR=/data/cache OUTPUT_DIR=/outputs LOG_FORMAT=json
+# Apply Debian security fixes the upstream python image has not picked up yet (Trivy gate).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin app \
     && mkdir -p /data /outputs /app/profiles/me \
     && chown -R app:app /data /outputs /app/profiles/me
