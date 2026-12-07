@@ -9,7 +9,7 @@ from careergraph.devtools.graph_docs import sync
 
 README_DIRS = [
     ".", "config", "profiles", "templates", "data/demo", "ui", "tests", "deploy",
-    "deploy/helm/careergraph", "deploy/argocd", "deploy/k3s", ".github",
+    "deploy/helm/careergraph", "deploy/argocd", "deploy/k3s", ".github/workflows",
     "src/careergraph/service", "src/careergraph/domain", "src/careergraph/llm",
     "src/careergraph/skills", "src/careergraph/retrieval", "src/careergraph/memory",
     "src/careergraph/security", "src/careergraph/sources", "src/careergraph/latex",
