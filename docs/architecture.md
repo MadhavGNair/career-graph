@@ -63,4 +63,4 @@ or official docs. Re-verify when upgrading.
 | GitHub REST endpoints, API version | docs 2026-11-22 | research | `2022-11-28` stays supported until 2028-03-10 |
 | Tavily / Brave search APIs, free tiers | provider pages 2026-11-22 | research | Tavily 1,000 credits/month; Brave has no free plan ($5 monthly credit) |
 | Tectonic V1 CLI flags | Tectonic book | docs | `-o`, `--untrusted`; engine not installed, compile unverified |
-| GitHub Actions versions | releases 2026-11-22 | research | see `.github/README.md` |
+| GitHub Actions versions | releases 2026-11-22 | research | see `.github/workflows/README.md` |
