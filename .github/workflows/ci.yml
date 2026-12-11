@@ -19,7 +19,7 @@ jobs:
       LATEX_ENGINE: none
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0  # no floating v10 tag exists
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating v10 tag exists
         with:
           enable-cache: true
           python-version: "3.12"
